@@ -4,6 +4,7 @@ Reads holdings.csv and sell-config.json, fetches daily bars from yfinance,
 applies sell_rules.evaluate, and writes positions/alerts-YYYY-MM-DD.txt.
 Usage: python positions-monitor.py [holdings.csv path]
 """
+
 import csv
 import json
 import math
@@ -58,7 +59,9 @@ def parse_row(r):
     if override:
         stop_pct = float(override)
         if not math.isfinite(stop_pct) or not 0 < stop_pct < 1:
-            raise ValueError(f"initial_stop_pct must be between 0 and 1, got {override!r}")
+            raise ValueError(
+                f"initial_stop_pct must be between 0 and 1, got {override!r}"
+            )
     buy_date = (r.get("buy_date") or "").strip()
     try:
         date.fromisoformat(buy_date)
@@ -81,7 +84,9 @@ def load_holdings(path):
         reader = csv.DictReader(f)
         missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
         if missing:
-            raise ValueError(f"holdings.csv header is missing columns: {', '.join(missing)}")
+            raise ValueError(
+                f"holdings.csv header is missing columns: {', '.join(missing)}"
+            )
         rows = [r for r in reader if (r.get("symbol") or "").strip()]
     holdings, errors = [], []
     for r in rows:
@@ -114,9 +119,10 @@ def format_block(pos, bars, alerts, stop, stop_type):
     close = float(bars["Close"].iloc[-1])
     gain = close / pos["avg_cost"] - 1
     bar_date = bars.index[-1].date().isoformat()
+    max_gain = sell_rules.peak_gain(pos["avg_cost"], pos["buy_date"], bars)
     lines = [
         f"{pos['symbol']}  bar {bar_date}  close {close:.2f}  cost {pos['avg_cost']:.2f}  "
-        f"P/L {gain:+.1%}  stop {stop:.2f} ({stop_type})",
+        f"P/L {gain:+.1%}  Peak P/L {max_gain:+.1%}  stop {stop:.2f} ({stop_type})",
     ]
     if not alerts:
         lines.append("  (no alert)")
@@ -138,7 +144,11 @@ def run(holdings_path):
             bars = fetch_bars(pos["symbol"])
             cfg = market_config(raw, pos["market"])
             alerts, stop, stop_type = sell_rules.evaluate(
-                pos["symbol"], pos["avg_cost"], pos["buy_date"], bars, cfg,
+                pos["symbol"],
+                pos["avg_cost"],
+                pos["buy_date"],
+                bars,
+                cfg,
                 initial_stop_pct=pos["initial_stop_pct"],
             )
             sections[key].extend(format_block(pos, bars, alerts, stop, stop_type))

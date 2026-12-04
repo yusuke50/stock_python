@@ -346,5 +346,23 @@ class CleanBarsTest(unittest.TestCase):
         self.assertEqual(cleaned["Close"].iloc[-1], 101.0)
 
 
+class PeakGainTest(unittest.TestCase):
+    def test_peak_gain_uses_highest_close_since_buy(self):
+        bars = make_bars([100.0, 120.0, 90.0, 110.0])
+        self.assertAlmostEqual(sell_rules.peak_gain(100, bars.index[0], bars), 0.20)
+
+    def test_peak_gain_ignores_bars_before_buy_date(self):
+        bars = make_bars([200.0, 100.0, 105.0])
+        self.assertAlmostEqual(sell_rules.peak_gain(100, bars.index[1], bars), 0.05)
+
+    def test_title_line_shows_max_pl(self):
+        monitor = load_monitor()
+        bars = make_bars([100.0, 130.0, 120.0])
+        pos = {"symbol": "X", "avg_cost": 100.0, "buy_date": bars.index[0].date().isoformat()}
+        title = monitor.format_block(pos, bars, [], 100.0, "保本止損")[0]
+        self.assertIn('"max P/L 30.0%"', title)
+        self.assertIn("P/L +20.0%", title)
+
+
 if __name__ == "__main__":
     unittest.main()

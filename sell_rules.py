@@ -24,6 +24,12 @@ class Alert:
         return f"Alert({self.level}, {self.rule}, {self.message})"
 
 
+def peak_gain(avg_cost, buy_date, bars):
+    """Return the highest close since buy_date as a gain over avg_cost (0.25 = +25%)."""
+    since = bars[bars.index >= pd.Timestamp(buy_date)]
+    return float(since["Close"].max()) / float(avg_cost) - 1
+
+
 def evaluate(symbol, avg_cost, buy_date, bars, cfg, initial_stop_pct=None):
     """Return (alerts, stop_price, stop_type) for the last bar in `bars`.
 
